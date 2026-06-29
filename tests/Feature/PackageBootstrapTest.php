@@ -1,0 +1,30 @@
+<?php
+
+use LBHurtado\XAction\Contracts\ActionRecorderContract;
+use LBHurtado\XAction\Contracts\ActionRegistryContract;
+use LBHurtado\XAction\Contracts\ActionResolverContract;
+use LBHurtado\XAction\Recorders\NullActionRecorder;
+use LBHurtado\XAction\Registries\ActionRegistry;
+use LBHurtado\XAction\Resolvers\ActionResolver;
+
+it('binds the core registry resolver and recorder contracts', function () {
+    expect(app(ActionRegistryContract::class))->toBeInstanceOf(ActionRegistry::class)
+        ->and(app(ActionResolverContract::class))->toBeInstanceOf(ActionResolver::class)
+        ->and(app(ActionRecorderContract::class))->toBeInstanceOf(NullActionRecorder::class);
+});
+
+it('merges package configuration defaults', function () {
+    expect(config('x-action.strict'))->toBeFalse()
+        ->and(config('x-action.registry.actions'))->toBe([]);
+});
+
+it('publishes the package configuration', function () {
+    $publishes = LBHurtado\XAction\XActionServiceProvider::pathsToPublish(
+        LBHurtado\XAction\XActionServiceProvider::class,
+        'x-action-config',
+    );
+
+    expect($publishes)
+        ->toHaveKey(dirname(__DIR__, 2).'/config/x-action.php')
+        ->and(array_values($publishes)[0])->toEndWith('config/x-action.php');
+});
