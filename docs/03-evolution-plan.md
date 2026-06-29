@@ -47,6 +47,29 @@ Deferred:
 - provider discovery conventions
 - structured remediation metadata
 
+## Phase 3 — Action Recording and Analytics Baseline
+
+Status: Complete as a non-persistent baseline.
+
+Implemented:
+
+- `ActionLifecycleEventData`
+- `InMemoryActionRecorder`
+- default `ActionRecorderContract` binding to the in-memory recorder
+- rendered/clicked/completed/failed lifecycle recording
+- event filtering by action key
+- reset support for package tests
+
+Deferred:
+
+- durable persistence
+- database-backed action runs
+- x-journal integration
+- analytics aggregation
+- routing/click tracking endpoints
+
+Phase 3 keeps recording observational. Recording does not change action availability, execution authority, workflow state, voucher state, or journal truth.
+
 ## Later Phases
 
 Future phases may add:

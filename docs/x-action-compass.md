@@ -15,7 +15,7 @@ It does not execute the business workflow itself.
 ## Current Slice
 
 Wave 2B — x-action  
-Phase 2C — Resolution Diagnostics and Explainability  
+Phase 3 — Action Recording and Analytics Baseline  
 Status: Complete  
 Last updated: 2026-06-30
 
@@ -64,6 +64,15 @@ Last updated: 2026-06-30
   - diagnostics explain included, invalid provider, unsupported, missing capability, feature profile mismatch, subject predicate mismatch, and invalid rule outcomes
   - `resolve()` remains the stable production API returning `ActionData[]`
   - diagnostics are read-only and non-authoritative
+- Completed Phase 3 Action Recording and Analytics Baseline:
+  - added `ActionLifecycleEventData`
+  - added `InMemoryActionRecorder`
+  - bound `ActionRecorderContract` to the in-memory recorder by default
+  - records rendered/clicked/completed/failed lifecycle facts
+  - supports event filtering by action key
+  - supports reset for package tests and analytics baselines
+  - recording does not change action availability
+  - recording remains independent from persistence, routes, connectors, and x-journal
 
 ## Discoveries
 
@@ -74,6 +83,8 @@ Last updated: 2026-06-30
 - Subject predicates can safely use the existing `ActionSubjectData::get()` dot-notation accessor without adding persistence or domain dependencies.
 - Diagnostics can reuse the same resolver pipeline without changing normal action resolution output.
 - Explanation output is useful for tests, future Cockpit surfaces, and future Copilot reasoning, but must remain separate from execution authority.
+- A non-persistent in-memory recorder gives the package a useful analytics seam without forcing database tables, routes, click tracking, or x-journal dependencies.
+- Recording lifecycle facts is safe as long as the package keeps recording separate from action resolution and workflow execution.
 
 ## Risks
 
@@ -84,6 +95,8 @@ Last updated: 2026-06-30
 - Malformed rules are hidden in non-strict mode, which is safe for rendering but may mask configuration mistakes unless hosts run strict validation in tests or CI.
 - Host applications must not expose raw diagnostics broadly without considering whether action keys, provider classes, or rule details reveal internal workflow structure.
 - Future UI/Copilot consumers may over-trust diagnostics unless the package keeps repeating that diagnostics are explanatory, not authoritative.
+- In-memory recording is process-local and not durable. It is a baseline seam for tests and early integrations, not production analytics storage.
+- Future durable recording must avoid duplicating or competing with x-journal truth.
 
 ## Architectural Decisions
 
@@ -99,6 +112,9 @@ Last updated: 2026-06-30
 - Keep diagnostics on the concrete `ActionResolver::explain()` method for now instead of changing `ActionResolverContract`.
 - Keep `resolve()` unchanged as the production API.
 - Diagnostics include optional `ActionData` payloads for included and filtered workflow actions, but diagnostics do not mutate or execute actions.
+- Bind `ActionRecorderContract` to `InMemoryActionRecorder` by default for the Phase 3 baseline.
+- Keep `NullActionRecorder` available for hosts that want explicit no-op behavior.
+- Keep action recording non-persistent until a later explicit action-runs or x-journal integration slice.
 
 ## Test Coverage Status
 
@@ -126,19 +142,25 @@ Current coverage targets:
 - subject predicate mismatch diagnostics
 - malformed rule diagnostics
 - proof that diagnostics do not change `resolve()` output
+- rendered/clicked/completed/failed lifecycle recording
+- event filtering by action key
+- recorder reset support
+- default recorder binding
+- proof that recording does not change action availability
+- recorder independence from persistence, routes, connectors, and x-journal
 - package binding and config publishing
 - architecture safety boundaries
 
 ## Next Recommended Slice
 
-Phase 3 — Action Recording and Analytics Baseline.
+Phase 4 — Action Routing and Redirect Baseline.
 
 Recommended next coverage:
 
-- replace or decorate `NullActionRecorder` with a testable in-memory/event recorder baseline
-- record rendered/clicked/completed/failed action lifecycle facts without adding persistence
-- ensure recording never changes action availability
-- keep x-action independent of x-journal until an explicit integration slice
+- define route/URL target resolution semantics without adding controllers
+- keep routing as target interpretation, not workflow execution
+- preserve host-owned authorization and endpoint behavior
+- continue avoiding persistence, connectors, and UI until explicitly authorized
 
 ## Open Questions
 
@@ -146,3 +168,4 @@ Recommended next coverage:
 - Should action keys be globally namespaced by package/domain convention?
 - Should future action runs be persisted in x-action or journaled externally through x-journal?
 - What is the first authorized host integration: x-change claim compiler, x-feedback rendering, or Cockpit?
+- Should `InMemoryActionRecorder` remain the default binding once durable action runs exist, or become a testing-only implementation?

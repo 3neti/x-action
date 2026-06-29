@@ -40,6 +40,12 @@ The initial scaffold covers:
 - feature-profile mismatch diagnostics
 - subject-predicate mismatch diagnostics
 - malformed-rule diagnostics
+- action lifecycle recording for rendered/clicked/completed/failed events
+- event filtering by action key
+- recorder reset support
+- recorder service-provider binding
+- proof that recording does not change action availability
+- recorder independence from persistence, routes, connectors, and x-journal
 - service provider bindings
 - config publishing
 - architecture safety boundaries

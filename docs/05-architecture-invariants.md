@@ -78,6 +78,22 @@ Diagnostics must not:
 
 The stable production resolution API remains `resolve()`, which returns `ActionData[]`.
 
+## Recording Is Observational
+
+Action recording captures lifecycle facts.
+
+Recording must not:
+
+- change action availability
+- authorize an action
+- execute an action
+- mutate workflow state
+- mutate voucher state
+- mutate money movement
+- become journal truth
+
+Until an explicit integration slice, x-action recording remains independent from x-journal.
+
 ## Package Independence
 
 The core package must work without:

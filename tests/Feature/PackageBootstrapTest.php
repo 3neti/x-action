@@ -3,14 +3,14 @@
 use LBHurtado\XAction\Contracts\ActionRecorderContract;
 use LBHurtado\XAction\Contracts\ActionRegistryContract;
 use LBHurtado\XAction\Contracts\ActionResolverContract;
-use LBHurtado\XAction\Recorders\NullActionRecorder;
+use LBHurtado\XAction\Recorders\InMemoryActionRecorder;
 use LBHurtado\XAction\Registries\ActionRegistry;
 use LBHurtado\XAction\Resolvers\ActionResolver;
 
 it('binds the core registry resolver and recorder contracts', function () {
     expect(app(ActionRegistryContract::class))->toBeInstanceOf(ActionRegistry::class)
         ->and(app(ActionResolverContract::class))->toBeInstanceOf(ActionResolver::class)
-        ->and(app(ActionRecorderContract::class))->toBeInstanceOf(NullActionRecorder::class);
+        ->and(app(ActionRecorderContract::class))->toBeInstanceOf(InMemoryActionRecorder::class);
 });
 
 it('merges package configuration defaults', function () {

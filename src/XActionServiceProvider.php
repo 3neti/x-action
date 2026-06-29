@@ -6,7 +6,7 @@ use Illuminate\Support\ServiceProvider;
 use LBHurtado\XAction\Contracts\ActionRecorderContract;
 use LBHurtado\XAction\Contracts\ActionRegistryContract;
 use LBHurtado\XAction\Contracts\ActionResolverContract;
-use LBHurtado\XAction\Recorders\NullActionRecorder;
+use LBHurtado\XAction\Recorders\InMemoryActionRecorder;
 use LBHurtado\XAction\Registries\ActionRegistry;
 use LBHurtado\XAction\Resolvers\ActionResolver;
 
@@ -28,7 +28,7 @@ final class XActionServiceProvider extends ServiceProvider
             );
         });
 
-        $this->app->singleton(ActionRecorderContract::class, NullActionRecorder::class);
+        $this->app->singleton(ActionRecorderContract::class, InMemoryActionRecorder::class);
     }
 
     public function boot(): void
