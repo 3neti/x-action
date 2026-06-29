@@ -23,7 +23,7 @@ Deliverables:
 
 ## Phase 2 — Registry & Resolution Engine
 
-Status: Partially complete as authorized by the initial instruction.
+Status: Complete through Phase 2B baseline.
 
 Implemented:
 
@@ -31,12 +31,16 @@ Implemented:
 - Laravel-container-backed `ActionResolver`
 - strict and non-strict invalid-provider behavior
 - `NullActionRecorder`
+- permission/capability-aware filtering
+- feature-profile filtering
+- subject predicate filtering
+- fail-closed malformed-rule behavior
+- strict malformed-rule exception behavior
 
 Deferred:
 
-- permissions filtering beyond `supports()`
-- feature-profile-specific rules
-- state rule objects
+- dedicated rule object DSL
+- permissions backed by host policy/gate adapters
 - provider discovery conventions
 
 ## Later Phases

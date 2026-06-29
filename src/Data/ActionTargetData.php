@@ -6,19 +6,19 @@ use Spatie\LaravelData\Data;
 
 final class ActionTargetData extends Data
 {
-    public const string TypeRoute = 'route';
+    public const TypeRoute = 'route';
 
-    public const string TypeSignedRoute = 'signed_route';
+    public const TypeSignedRoute = 'signed_route';
 
-    public const string TypeExternalUrl = 'external_url';
+    public const TypeExternalUrl = 'external_url';
 
-    public const string TypeApi = 'api';
+    public const TypeApi = 'api';
 
-    public const string TypeMobileDeepLink = 'mobile_deep_link';
+    public const TypeMobileDeepLink = 'mobile_deep_link';
 
-    public const string TypeActionRouter = 'action_router';
+    public const TypeActionRouter = 'action_router';
 
-    public const string TypeConnector = 'connector';
+    public const TypeConnector = 'connector';
 
     public function __construct(
         public string $type,

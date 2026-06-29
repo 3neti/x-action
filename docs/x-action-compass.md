@@ -15,9 +15,9 @@ It does not execute the business workflow itself.
 ## Current Slice
 
 Wave 2B — x-action  
-Phase 1 — Core Grammar plus authorized Phase 2 registry/resolver foundation  
+Phase 2B — Resolution Rules and Capability Filtering  
 Status: Complete  
-Last updated: 2026-06-29
+Last updated: 2026-06-30
 
 ## Completed Work
 
@@ -49,18 +49,30 @@ Last updated: 2026-06-29
   - `AsWorkflowAction`
   - `ResolvesActionTargets`
 - Added tests for package bootstrap, DTO behavior, registry/resolution behavior, strict invalid-provider failure, and architecture safety.
+- Completed Phase 2B Resolution Rules and Capability Filtering:
+  - added `ActionEligibilityFilter`
+  - added `InvalidActionResolutionRuleException`
+  - resolver now filters returned `ActionData` by declared permissions, feature profile conditions, and subject predicates
+  - permission checks compare action-required labels against `ActionContextData::$capabilities` only
+  - malformed or unsupported rules fail closed in non-strict mode
+  - malformed or unsupported rules throw in strict mode
+  - deterministic ordering is preserved after config/runtime registration and filtering
 
 ## Discoveries
 
 - `/Users/rli/PhpstormProjects/packages/x-action` did not exist before this workstream.
 - The first authorized slice allows a small part of Phase 2, specifically the in-memory/config registry and resolver.
 - No database, routes, controllers, connectors, UI, claim compiler integration, or x-change integration is authorized in the first scaffold.
+- Capability filtering should not be treated as authorization. It is metadata filtering based on context supplied by the host workflow.
+- Subject predicates can safely use the existing `ActionSubjectData::get()` dot-notation accessor without adding persistence or domain dependencies.
 
 ## Risks
 
 - Future host integrations must avoid turning x-action into workflow authority.
 - Future connector work must not directly mutate voucher state, approve claims, or move money.
 - Future claim compiler integration must remain append-only and non-invasive.
+- Host applications must not treat resolved actions as proof of domain authorization; they must still enforce policy at execution endpoints.
+- Malformed rules are hidden in non-strict mode, which is safe for rendering but may mask configuration mistakes unless hosts run strict validation in tests or CI.
 
 ## Architectural Decisions
 
@@ -69,6 +81,10 @@ Last updated: 2026-06-29
 - Keep recorder null/no-op until analytics or journal integration is explicitly authorized.
 - Keep invalid action providers non-fatal by default, with strict mode available for fail-closed environments.
 - Do not scaffold persistence, routes, controllers, connectors, models, or UI in the core grammar slice.
+- Keep resolution rules inside a dedicated `ActionEligibilityFilter` instead of embedding policy decisions in action providers or the resolver loop.
+- Permissions are capability labels, not Laravel policy checks.
+- Supported Phase 2B condition keys are `feature_profile`, `feature_profiles`, and `subject`.
+- Unsupported or malformed conditions fail closed; strict mode throws `InvalidActionResolutionRuleException`.
 
 ## Test Coverage Status
 
@@ -83,24 +99,29 @@ Current coverage targets:
 - resolver class-string materialization
 - unsupported action filtering
 - invalid provider strict/non-strict behavior
+- permission/capability-aware filtering
+- feature profile filtering
+- subject predicate filtering
+- deterministic ordering after mixed config/runtime registration and filtering
+- malformed-rule fail-closed behavior
+- malformed-rule strict exception behavior
 - package binding and config publishing
 - architecture safety boundaries
 
 ## Next Recommended Slice
 
-Phase 2B — Resolution Rules and Capability Filtering.
+Phase 2C — Resolution Diagnostics and Explainability.
 
 Recommended next coverage:
 
-- permission/capability-aware filtering
-- feature profile filtering
-- subject state predicates
-- deterministic ordering guarantees across mixed config/runtime registration
-- richer strict-mode failure coverage
+- explain why an action was included or filtered without changing normal resolution output
+- expose optional diagnostics for tests, Cockpit, and future AI Copilot
+- keep diagnostics read-only and non-authoritative
+- preserve `resolve()` as the stable production API returning `ActionData[]`
 
 ## Open Questions
 
-- Should capability filtering live in `ActionResolver`, action provider classes, or dedicated rule objects?
+- Should capability labels follow a formal namespace convention such as `claim.confirm` and `disbursement.retry`?
 - Should action keys be globally namespaced by package/domain convention?
 - Should future action runs be persisted in x-action or journaled externally through x-journal?
 - What is the first authorized host integration: x-change claim compiler, x-feedback rendering, or Cockpit?

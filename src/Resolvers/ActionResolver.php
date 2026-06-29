@@ -17,6 +17,7 @@ final class ActionResolver implements ActionResolverContract
         private readonly ActionRegistryContract $registry,
         private readonly Container $container,
         private readonly bool $strict = false,
+        private readonly ?ActionEligibilityFilter $eligibilityFilter = null,
     ) {}
 
     /**
@@ -44,7 +45,13 @@ final class ActionResolver implements ActionResolverContract
                 continue;
             }
 
-            $resolved[] = $action->toActionData($subject, $context);
+            $actionData = $action->toActionData($subject, $context);
+
+            if (! $this->eligibilityFilter()->allows($actionData, $subject, $context)) {
+                continue;
+            }
+
+            $resolved[] = $actionData;
         }
 
         return $resolved;
@@ -57,5 +64,10 @@ final class ActionResolver implements ActionResolverContract
         }
 
         return $provider;
+    }
+
+    private function eligibilityFilter(): ActionEligibilityFilter
+    {
+        return $this->eligibilityFilter ?? new ActionEligibilityFilter($this->strict);
     }
 }

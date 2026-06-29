@@ -43,6 +43,24 @@ x-action must not:
 
 Given the same event/state, subject, context, registry, and strictness setting, action resolution must return the same result in the same order.
 
+## Capability Filtering Is Not Policy Authority
+
+Action permissions are required capability labels supplied by the workflow domain.
+
+x-action may compare those labels against `ActionContextData::$capabilities`.
+
+x-action must not decide whether a claimant, operator, campaign, or settlement actor is actually authorized in the domain system.
+
+Host applications remain responsible for policy, compliance, money movement, and workflow authority.
+
+## Malformed Rules Fail Closed
+
+Malformed or unsupported resolution rules must not make an action visible by accident.
+
+Non-strict mode filters malformed actions out.
+
+Strict mode throws before returning the malformed action.
+
 ## Package Independence
 
 The core package must work without:

@@ -26,6 +26,12 @@ The initial scaffold covers:
 - unsupported action filtering
 - invalid provider non-strict behavior
 - invalid provider strict failure
+- permission/capability-aware filtering
+- feature-profile filtering
+- subject state predicate filtering
+- deterministic ordering across mixed config/runtime registration after filtering
+- fail-closed malformed-rule filtering
+- strict malformed-rule exceptions
 - service provider bindings
 - config publishing
 - architecture safety boundaries
