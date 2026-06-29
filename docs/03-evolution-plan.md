@@ -23,7 +23,7 @@ Deliverables:
 
 ## Phase 2 — Registry & Resolution Engine
 
-Status: Complete through Phase 2B baseline.
+Status: Complete through Phase 2C baseline.
 
 Implemented:
 
@@ -36,12 +36,16 @@ Implemented:
 - subject predicate filtering
 - fail-closed malformed-rule behavior
 - strict malformed-rule exception behavior
+- read-only resolution diagnostics
+- inclusion/filtering explainability
+- diagnostics DTOs for tests, Cockpit, and future Copilot consumers
 
 Deferred:
 
 - dedicated rule object DSL
 - permissions backed by host policy/gate adapters
 - provider discovery conventions
+- structured remediation metadata
 
 ## Later Phases
 

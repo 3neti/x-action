@@ -4,6 +4,7 @@ namespace LBHurtado\XAction\Resolvers;
 
 use LBHurtado\XAction\Data\ActionContextData;
 use LBHurtado\XAction\Data\ActionData;
+use LBHurtado\XAction\Data\ActionResolutionDiagnosticData;
 use LBHurtado\XAction\Data\ActionSubjectData;
 use LBHurtado\XAction\Exceptions\InvalidActionResolutionRuleException;
 
@@ -22,11 +23,10 @@ final class ActionEligibilityFilter
 
     public function allows(ActionData $action, ActionSubjectData $subject, ActionContextData $context): bool
     {
-        return $this->allowsPermissions($action, $context)
-            && $this->allowsConditions($action, $subject, $context);
+        return $this->diagnose($action, $subject, $context)->status === 'included';
     }
 
-    private function allowsPermissions(ActionData $action, ActionContextData $context): bool
+    public function diagnose(ActionData $action, ActionSubjectData $subject, ActionContextData $context): ActionResolutionDiagnosticData
     {
         foreach ($action->permissions as $permission) {
             if (! is_string($permission) || $permission === '') {
@@ -34,14 +34,27 @@ final class ActionEligibilityFilter
             }
 
             if (! $context->hasCapability($permission)) {
-                return false;
+                return $this->filtered($action, 'missing_capability', [
+                    'capability' => $permission,
+                ]);
             }
         }
 
-        return true;
+        $conditionDiagnostic = $this->diagnoseConditions($action, $subject, $context);
+
+        if ($conditionDiagnostic !== null) {
+            return $conditionDiagnostic;
+        }
+
+        return new ActionResolutionDiagnosticData(
+            action_key: $action->key,
+            status: 'included',
+            reason: 'included',
+            action: $action,
+        );
     }
 
-    private function allowsConditions(ActionData $action, ActionSubjectData $subject, ActionContextData $context): bool
+    private function diagnoseConditions(ActionData $action, ActionSubjectData $subject, ActionContextData $context): ?ActionResolutionDiagnosticData
     {
         foreach ($action->conditions as $key => $condition) {
             if (! in_array($key, self::SupportedConditionKeys, true)) {
@@ -58,18 +71,18 @@ final class ActionEligibilityFilter
                 'subject' => $this->matchesSubjectPredicates($action, $condition, $subject),
             };
 
-            if (! $allowed) {
-                return false;
+            if ($allowed instanceof ActionResolutionDiagnosticData) {
+                return $allowed;
             }
         }
 
-        return true;
+        return null;
     }
 
     /**
      * @param  array<int, mixed>  $featureProfiles
      */
-    private function matchesFeatureProfiles(ActionData $action, array $featureProfiles, ActionContextData $context): bool
+    private function matchesFeatureProfiles(ActionData $action, array $featureProfiles, ActionContextData $context): bool|ActionResolutionDiagnosticData
     {
         $normalized = [];
 
@@ -81,10 +94,17 @@ final class ActionEligibilityFilter
             $normalized[] = $featureProfile;
         }
 
-        return in_array($context->feature_profile, $normalized, true);
+        if (! in_array($context->feature_profile, $normalized, true)) {
+            return $this->filtered($action, 'feature_profile_mismatch', [
+                'expected' => $normalized,
+                'actual' => $context->feature_profile,
+            ]);
+        }
+
+        return true;
     }
 
-    private function matchesSubjectPredicates(ActionData $action, mixed $predicates, ActionSubjectData $subject): bool
+    private function matchesSubjectPredicates(ActionData $action, mixed $predicates, ActionSubjectData $subject): bool|ActionResolutionDiagnosticData
     {
         if (! is_array($predicates)) {
             return $this->invalid($action, 'subject condition must be an associative array');
@@ -95,20 +115,39 @@ final class ActionEligibilityFilter
                 return $this->invalid($action, 'subject predicate paths must be non-empty strings');
             }
 
-            if ($subject->get($path) !== $expected) {
-                return false;
+            $actual = $subject->get($path);
+
+            if ($actual !== $expected) {
+                return $this->filtered($action, 'subject_predicate_mismatch', [
+                    'path' => $path,
+                    'expected' => $expected,
+                    'actual' => $actual,
+                ]);
             }
         }
 
         return true;
     }
 
-    private function invalid(ActionData $action, string $message): bool
+    private function invalid(ActionData $action, string $message): ActionResolutionDiagnosticData
     {
         if ($this->strict) {
             throw InvalidActionResolutionRuleException::forAction($action->key, $message);
         }
 
-        return false;
+        return $this->filtered($action, 'invalid_rule', [
+            'message' => $message,
+        ]);
+    }
+
+    private function filtered(ActionData $action, string $reason, array $details = []): ActionResolutionDiagnosticData
+    {
+        return new ActionResolutionDiagnosticData(
+            action_key: $action->key,
+            status: 'filtered',
+            reason: $reason,
+            details: $details,
+            action: $action,
+        );
     }
 }

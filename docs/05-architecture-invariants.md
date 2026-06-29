@@ -61,6 +61,23 @@ Non-strict mode filters malformed actions out.
 
 Strict mode throws before returning the malformed action.
 
+## Diagnostics Are Not Authority
+
+Resolution diagnostics explain why an action was included or filtered.
+
+Diagnostics must remain read-only.
+
+Diagnostics must not:
+
+- authorize an action
+- execute an action
+- mutate workflow state
+- mutate voucher state
+- mutate money movement
+- replace host policy checks
+
+The stable production resolution API remains `resolve()`, which returns `ActionData[]`.
+
 ## Package Independence
 
 The core package must work without:

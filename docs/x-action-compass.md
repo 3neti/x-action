@@ -15,7 +15,7 @@ It does not execute the business workflow itself.
 ## Current Slice
 
 Wave 2B — x-action  
-Phase 2B — Resolution Rules and Capability Filtering  
+Phase 2C — Resolution Diagnostics and Explainability  
 Status: Complete  
 Last updated: 2026-06-30
 
@@ -57,6 +57,13 @@ Last updated: 2026-06-30
   - malformed or unsupported rules fail closed in non-strict mode
   - malformed or unsupported rules throw in strict mode
   - deterministic ordering is preserved after config/runtime registration and filtering
+- Completed Phase 2C Resolution Diagnostics and Explainability:
+  - added `ActionResolutionDiagnosticData`
+  - added `ActionResolutionReportData`
+  - added `ActionResolver::explain()`
+  - diagnostics explain included, invalid provider, unsupported, missing capability, feature profile mismatch, subject predicate mismatch, and invalid rule outcomes
+  - `resolve()` remains the stable production API returning `ActionData[]`
+  - diagnostics are read-only and non-authoritative
 
 ## Discoveries
 
@@ -65,6 +72,8 @@ Last updated: 2026-06-30
 - No database, routes, controllers, connectors, UI, claim compiler integration, or x-change integration is authorized in the first scaffold.
 - Capability filtering should not be treated as authorization. It is metadata filtering based on context supplied by the host workflow.
 - Subject predicates can safely use the existing `ActionSubjectData::get()` dot-notation accessor without adding persistence or domain dependencies.
+- Diagnostics can reuse the same resolver pipeline without changing normal action resolution output.
+- Explanation output is useful for tests, future Cockpit surfaces, and future Copilot reasoning, but must remain separate from execution authority.
 
 ## Risks
 
@@ -73,6 +82,8 @@ Last updated: 2026-06-30
 - Future claim compiler integration must remain append-only and non-invasive.
 - Host applications must not treat resolved actions as proof of domain authorization; they must still enforce policy at execution endpoints.
 - Malformed rules are hidden in non-strict mode, which is safe for rendering but may mask configuration mistakes unless hosts run strict validation in tests or CI.
+- Host applications must not expose raw diagnostics broadly without considering whether action keys, provider classes, or rule details reveal internal workflow structure.
+- Future UI/Copilot consumers may over-trust diagnostics unless the package keeps repeating that diagnostics are explanatory, not authoritative.
 
 ## Architectural Decisions
 
@@ -85,6 +96,9 @@ Last updated: 2026-06-30
 - Permissions are capability labels, not Laravel policy checks.
 - Supported Phase 2B condition keys are `feature_profile`, `feature_profiles`, and `subject`.
 - Unsupported or malformed conditions fail closed; strict mode throws `InvalidActionResolutionRuleException`.
+- Keep diagnostics on the concrete `ActionResolver::explain()` method for now instead of changing `ActionResolverContract`.
+- Keep `resolve()` unchanged as the production API.
+- Diagnostics include optional `ActionData` payloads for included and filtered workflow actions, but diagnostics do not mutate or execute actions.
 
 ## Test Coverage Status
 
@@ -105,19 +119,26 @@ Current coverage targets:
 - deterministic ordering after mixed config/runtime registration and filtering
 - malformed-rule fail-closed behavior
 - malformed-rule strict exception behavior
+- included and filtered action diagnostics
+- invalid provider diagnostics
+- unsupported action diagnostics
+- feature profile mismatch diagnostics
+- subject predicate mismatch diagnostics
+- malformed rule diagnostics
+- proof that diagnostics do not change `resolve()` output
 - package binding and config publishing
 - architecture safety boundaries
 
 ## Next Recommended Slice
 
-Phase 2C — Resolution Diagnostics and Explainability.
+Phase 3 — Action Recording and Analytics Baseline.
 
 Recommended next coverage:
 
-- explain why an action was included or filtered without changing normal resolution output
-- expose optional diagnostics for tests, Cockpit, and future AI Copilot
-- keep diagnostics read-only and non-authoritative
-- preserve `resolve()` as the stable production API returning `ActionData[]`
+- replace or decorate `NullActionRecorder` with a testable in-memory/event recorder baseline
+- record rendered/clicked/completed/failed action lifecycle facts without adding persistence
+- ensure recording never changes action availability
+- keep x-action independent of x-journal until an explicit integration slice
 
 ## Open Questions
 

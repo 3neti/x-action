@@ -32,6 +32,14 @@ The initial scaffold covers:
 - deterministic ordering across mixed config/runtime registration after filtering
 - fail-closed malformed-rule filtering
 - strict malformed-rule exceptions
+- read-only resolution diagnostics
+- included-action diagnostics
+- invalid-provider diagnostics
+- unsupported-action diagnostics
+- missing-capability diagnostics
+- feature-profile mismatch diagnostics
+- subject-predicate mismatch diagnostics
+- malformed-rule diagnostics
 - service provider bindings
 - config publishing
 - architecture safety boundaries

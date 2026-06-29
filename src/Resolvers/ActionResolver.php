@@ -8,6 +8,8 @@ use LBHurtado\XAction\Contracts\ActionResolverContract;
 use LBHurtado\XAction\Contracts\WorkflowActionContract;
 use LBHurtado\XAction\Data\ActionContextData;
 use LBHurtado\XAction\Data\ActionData;
+use LBHurtado\XAction\Data\ActionResolutionDiagnosticData;
+use LBHurtado\XAction\Data\ActionResolutionReportData;
 use LBHurtado\XAction\Data\ActionSubjectData;
 use LBHurtado\XAction\Exceptions\InvalidActionProviderException;
 
@@ -28,7 +30,20 @@ final class ActionResolver implements ActionResolverContract
         ActionSubjectData $subject,
         ActionContextData $context
     ): array {
-        $resolved = [];
+        return array_values(array_filter(
+            array_map(
+                fn (ActionResolutionDiagnosticData $diagnostic): ?ActionData => $diagnostic->status === 'included' ? $diagnostic->action : null,
+                $this->explain($eventOrState, $subject, $context)->diagnostics,
+            ),
+        ));
+    }
+
+    public function explain(
+        string $eventOrState,
+        ActionSubjectData $subject,
+        ActionContextData $context
+    ): ActionResolutionReportData {
+        $diagnostics = [];
 
         foreach ($this->registry->actionsFor($eventOrState) as $provider) {
             $action = $this->materialize($provider);
@@ -38,23 +53,37 @@ final class ActionResolver implements ActionResolverContract
                     throw InvalidActionProviderException::forProvider($provider);
                 }
 
+                $diagnostics[] = new ActionResolutionDiagnosticData(
+                    action_key: null,
+                    status: 'filtered',
+                    reason: 'invalid_provider',
+                    provider: $this->describeProvider($provider),
+                );
+
                 continue;
             }
 
             if (! $action->supports($subject, $context)) {
+                $diagnostics[] = new ActionResolutionDiagnosticData(
+                    action_key: $action->key(),
+                    status: 'filtered',
+                    reason: 'unsupported',
+                    provider: $this->describeProvider($provider),
+                );
+
                 continue;
             }
 
             $actionData = $action->toActionData($subject, $context);
-
-            if (! $this->eligibilityFilter()->allows($actionData, $subject, $context)) {
-                continue;
-            }
-
-            $resolved[] = $actionData;
+            $diagnostics[] = $this->eligibilityFilter()->diagnose($actionData, $subject, $context);
         }
 
-        return $resolved;
+        return new ActionResolutionReportData(
+            event_or_state: $eventOrState,
+            subject: $subject,
+            context: $context,
+            diagnostics: $diagnostics,
+        );
     }
 
     private function materialize(mixed $provider): mixed
@@ -69,5 +98,18 @@ final class ActionResolver implements ActionResolverContract
     private function eligibilityFilter(): ActionEligibilityFilter
     {
         return $this->eligibilityFilter ?? new ActionEligibilityFilter($this->strict);
+    }
+
+    private function describeProvider(mixed $provider): ?string
+    {
+        if (is_string($provider)) {
+            return $provider;
+        }
+
+        if (is_object($provider)) {
+            return $provider::class;
+        }
+
+        return get_debug_type($provider);
     }
 }
