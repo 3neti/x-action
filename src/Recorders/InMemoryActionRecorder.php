@@ -6,6 +6,7 @@ use LBHurtado\XAction\Contracts\ActionRecorderContract;
 use LBHurtado\XAction\Data\ActionContextData;
 use LBHurtado\XAction\Data\ActionData;
 use LBHurtado\XAction\Data\ActionLifecycleEventData;
+use LBHurtado\XAction\Data\ActionRunData;
 use LBHurtado\XAction\Data\ActionSubjectData;
 
 final class InMemoryActionRecorder implements ActionRecorderContract
@@ -58,6 +59,26 @@ final class InMemoryActionRecorder implements ActionRecorderContract
         ));
     }
 
+    public function renderedRun(ActionRunData $run): void
+    {
+        $this->recordRun($run, ActionRunData::StatusRendered);
+    }
+
+    public function clickedRun(ActionRunData $run): void
+    {
+        $this->recordRun($run, ActionRunData::StatusClicked);
+    }
+
+    public function completedRun(ActionRunData $run, array $result = []): void
+    {
+        $this->recordRun($run, ActionRunData::StatusCompleted, result: $result);
+    }
+
+    public function failedRun(ActionRunData $run, array $error = []): void
+    {
+        $this->recordRun($run, ActionRunData::StatusFailed, error: $error);
+    }
+
     /**
      * @return array<int, ActionLifecycleEventData>
      */
@@ -77,6 +98,28 @@ final class InMemoryActionRecorder implements ActionRecorderContract
         ));
     }
 
+    /**
+     * @return array<int, ActionLifecycleEventData>
+     */
+    public function eventsForRun(string $runId): array
+    {
+        return array_values(array_filter(
+            $this->events,
+            fn (ActionLifecycleEventData $event): bool => $event->run_id === $runId,
+        ));
+    }
+
+    /**
+     * @return array<int, ActionLifecycleEventData>
+     */
+    public function eventsForCorrelation(string $correlationId): array
+    {
+        return array_values(array_filter(
+            $this->events,
+            fn (ActionLifecycleEventData $event): bool => $event->correlation_id === $correlationId,
+        ));
+    }
+
     public function reset(): void
     {
         $this->events = [];
@@ -85,5 +128,21 @@ final class InMemoryActionRecorder implements ActionRecorderContract
     private function record(ActionLifecycleEventData $event): void
     {
         $this->events[] = $event;
+    }
+
+    private function recordRun(ActionRunData $run, string $event, array $result = [], array $error = []): void
+    {
+        $this->record(new ActionLifecycleEventData(
+            event: $event,
+            action_key: $run->action_key,
+            subject: $run->subject,
+            context: $run->context,
+            action: $run->action,
+            result: $result,
+            error: $error,
+            run_id: $run->run_id,
+            correlation_id: $run->correlation_id,
+            causation_id: $run->causation_id,
+        ));
     }
 }

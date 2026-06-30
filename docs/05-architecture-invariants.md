@@ -94,6 +94,22 @@ Recording must not:
 
 Until an explicit integration slice, x-action recording remains independent from x-journal.
 
+## Action Runs Are Correlation, Not Authority
+
+Action runs identify and correlate action lifecycle observations.
+
+Action runs must not:
+
+- authorize an action
+- execute an action
+- mutate workflow state
+- mutate voucher state
+- move money
+- become durable analytics storage by default
+- become journal truth
+
+Legacy lifecycle events may remain uncorrelated. A run identity is only present when the caller explicitly starts and supplies an action run.
+
 ## Routing Is Target Interpretation
 
 Action routing resolves where an action points.

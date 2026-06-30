@@ -55,6 +55,14 @@ The initial scaffold covers:
 - non-redirectable action-router and connector target interpretation
 - fail-closed invalid and unsupported target behavior
 - target routing independence from package routes, controllers, persistence, connectors, and UI
+- non-persistent action run identity generation
+- default run correlation ID behavior
+- caller-supplied correlation and causation preservation
+- package-consumer action run factory binding
+- run-aware lifecycle recording for rendered/clicked/completed/failed events
+- event filtering by run ID and correlation ID
+- proof that legacy recorder calls remain uncorrelated unless supplied a run
+- action run independence from persistence, routes, connectors, execution, and x-journal
 - service provider bindings
 - config publishing
 - architecture safety boundaries

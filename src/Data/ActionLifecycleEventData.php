@@ -15,5 +15,8 @@ final class ActionLifecycleEventData extends Data
         public array $result = [],
         public array $error = [],
         public array $meta = [],
+        public ?string $run_id = null,
+        public ?string $correlation_id = null,
+        public ?string $causation_id = null,
     ) {}
 }

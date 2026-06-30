@@ -15,7 +15,7 @@ It does not execute the business workflow itself.
 ## Current Slice
 
 Wave 2B — x-action  
-Phase 4 — Action Routing and Redirect Baseline  
+Phase 5 — Action Run Identity and Correlation Baseline  
 Status: Complete  
 Last updated: 2026-06-30
 
@@ -87,6 +87,19 @@ Last updated: 2026-06-30
   - fails closed for missing route/url data and unsupported target types
   - does not add package routes, controllers, persistence, connectors, or UI
   - green x-action package suite: `40 passed, 121 assertions`
+- Completed Phase 5 Action Run Identity and Correlation Baseline:
+  - added `ActionRunData`
+  - added `ActionRunFactory`
+  - bound `ActionRunFactory` for package consumers
+  - generated UUID-based action run identities
+  - defaulted correlation ID to run ID when no correlation ID is supplied
+  - preserved caller-supplied correlation and causation IDs
+  - added run-aware rendered/clicked/completed/failed lifecycle recording
+  - added recorder filtering by run ID
+  - added recorder filtering by correlation ID
+  - preserved legacy recorder calls as uncorrelated unless a run is supplied
+  - kept action runs independent from persistence, routes, connectors, execution, and x-journal
+  - green x-action package suite: `47 passed, 161 assertions`
 
 ## Discoveries
 
@@ -101,6 +114,9 @@ Last updated: 2026-06-30
 - Recording lifecycle facts is safe as long as the package keeps recording separate from action resolution and workflow execution.
 - Target routing can be implemented as pure target interpretation using host-defined routes and Laravel URL generation.
 - Connector and action-router targets can be represented without becoming executable package behavior.
+- Action run identity is useful as a correlation seam before durable recording exists.
+- Correlation and causation IDs can be carried by lifecycle events without changing the existing recorder contract.
+- Legacy recorder calls can remain uncorrelated for backward compatibility while newer integrations opt into action runs.
 
 ## Risks
 
@@ -115,6 +131,9 @@ Last updated: 2026-06-30
 - Future durable recording must avoid duplicating or competing with x-journal truth.
 - Redirectable target resolution can expose host route URLs; host applications must continue enforcing authorization and middleware at the destination.
 - Mobile deep links and external URLs are transport targets only; host applications must validate whether they are appropriate for a given surface/channel.
+- Action run IDs are not persistence identifiers yet; they are non-durable process/runtime correlation handles.
+- Host applications must not treat an action run as proof that an action was authorized, executed, completed, or journaled.
+- Future durable action runs must define idempotency and x-journal boundaries before production use.
 
 ## Architectural Decisions
 
@@ -137,6 +156,10 @@ Last updated: 2026-06-30
 - Keep target routing controller-free and route-file-free inside the package.
 - Treat `action_router` and `connector` targets as non-redirectable descriptors until explicit routing/connector slices.
 - Fail closed for invalid or unsupported target shapes.
+- Add action run identity as a concrete DTO/factory instead of changing `ActionRecorderContract`.
+- Default a run's `correlation_id` to the generated `run_id` when callers do not provide an upstream correlation ID.
+- Preserve supplied `correlation_id` and `causation_id` verbatim for host, execution, journal, or Cockpit consumers.
+- Keep run-aware recorder helpers on `InMemoryActionRecorder` for the baseline; do not introduce persistence or x-journal integration in Phase 5.
 
 ## Test Coverage Status
 
@@ -179,18 +202,27 @@ Current coverage targets:
 - non-redirectable action-router and connector targets
 - invalid and unsupported target failures
 - target routing independence from package routes, controllers, persistence, connectors, and UI
+- action run UUID generation
+- default run correlation behavior
+- supplied correlation and causation preservation
+- action run factory package-consumer binding
+- run-aware rendered/clicked/completed/failed lifecycle recording
+- event filtering by run ID
+- event filtering by correlation ID
+- legacy recorder calls remaining uncorrelated unless supplied a run
+- action run independence from persistence, routes, connectors, execution, and x-journal
 - package binding and config publishing
 - architecture safety boundaries
 
 ## Next Recommended Slice
 
-Phase 5 — Action Run Identity and Correlation Baseline.
+Request approval for the next x-action slice.
 
 Recommended next coverage:
 
-- introduce non-persistent action run identity/correlation DTOs
-- correlate rendered/clicked/completed/failed lifecycle events
-- keep action runs observational, not execution authority
+- harden action run lifecycle semantics without making runs workflow authority
+- decide whether durable action run storage is needed before x-feedback or Cockpit integration
+- define x-journal handoff boundaries before any journal writer is introduced
 - continue avoiding persistence and x-journal integration until explicitly authorized
 
 ## Open Questions
@@ -201,3 +233,4 @@ Recommended next coverage:
 - What is the first authorized host integration: x-change claim compiler, x-feedback rendering, or Cockpit?
 - Should `InMemoryActionRecorder` remain the default binding once durable action runs exist, or become a testing-only implementation?
 - Should redirectable target allow-lists or URL validation live in x-action, host policy, or surface-specific renderers?
+- What is the next authorized x-action slice after Phase 5?

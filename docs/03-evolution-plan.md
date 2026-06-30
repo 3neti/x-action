@@ -99,11 +99,39 @@ Deferred:
 
 Phase 4 treats routing as target interpretation. It does not execute workflow behavior or replace host-owned authorization and endpoint logic.
 
+## Phase 5 — Action Run Identity and Correlation Baseline
+
+Status: Complete as a non-persistent identity/correlation baseline.
+
+Implemented:
+
+- `ActionRunData`
+- `ActionRunFactory`
+- action run UUID generation
+- default correlation ID fallback to the generated run ID
+- caller-supplied correlation and causation identifier preservation
+- run-aware rendered/clicked/completed/failed lifecycle recording
+- event filtering by run ID
+- event filtering by correlation ID
+- legacy recorder calls remain uncorrelated unless a run is supplied
+- package-consumer container binding for `ActionRunFactory`
+
+Deferred:
+
+- durable action run persistence
+- database-backed click/run tracking
+- x-journal integration
+- action run status transitions as workflow authority
+- host route/controller wiring
+- connector execution
+
+Phase 5 gives action render/click/complete/fail facts a correlation seam. It does not make action runs executable workflow authority, journal truth, or durable analytics storage.
+
 ## Later Phases
 
 Future phases may add:
 
-- trackable action runs
+- durable action run storage
 - analytics storage
 - connectors
 - playbooks
