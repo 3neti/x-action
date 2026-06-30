@@ -3,6 +3,7 @@
 namespace LBHurtado\XAction;
 
 use Illuminate\Support\ServiceProvider;
+use LBHurtado\XAction\Contracts\ActionHostComposerContract;
 use LBHurtado\XAction\Contracts\ActionRecorderContract;
 use LBHurtado\XAction\Contracts\ActionRegistryContract;
 use LBHurtado\XAction\Contracts\ActionResolverContract;
@@ -11,6 +12,7 @@ use LBHurtado\XAction\Recorders\InMemoryActionRecorder;
 use LBHurtado\XAction\Registries\ActionRegistry;
 use LBHurtado\XAction\Resolvers\ActionResolver;
 use LBHurtado\XAction\Routing\ActionTargetResolver;
+use LBHurtado\XAction\Support\ActionHostComposer;
 use LBHurtado\XAction\Support\ActionRunFactory;
 use LBHurtado\XAction\Support\ActionRunJournalHandoffMapper;
 use LBHurtado\XAction\Support\ActionRunLifecycle;
@@ -38,6 +40,7 @@ final class XActionServiceProvider extends ServiceProvider
         $this->app->singleton(ActionRunFactory::class);
         $this->app->singleton(ActionRunLifecycle::class);
         $this->app->singleton(ActionRunJournalHandoffMapper::class);
+        $this->app->singleton(ActionHostComposerContract::class, ActionHostComposer::class);
     }
 
     public function boot(): void

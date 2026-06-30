@@ -70,6 +70,12 @@ The initial scaffold covers:
 - legacy uncorrelated event handoff preservation
 - lifecycle and handoff service-provider bindings
 - journal handoff boundary independence from persistence, routes, models, and x-journal
+- host-facing action composition
+- host composition alignment with resolver filtering
+- optional diagnostics exposure for host surfaces
+- proof that host composition does not record lifecycle events
+- host composer service-provider binding
+- host integration seam independence from host packages, persistence, routes, controllers, and connectors
 - service provider bindings
 - config publishing
 - architecture safety boundaries

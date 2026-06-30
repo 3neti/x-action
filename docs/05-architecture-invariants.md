@@ -125,6 +125,24 @@ x-action must not:
 
 Future x-journal integration must consume x-action facts through an explicit integration seam.
 
+## Host Integration Is Read-Side Composition
+
+x-action may compose host-facing action payloads.
+
+Host composition must not:
+
+- depend on x-change
+- depend on x-feedback
+- depend on Cockpit
+- depend on x-journal
+- create host routes or controllers
+- record lifecycle events by default
+- execute connectors
+- mutate workflow state
+- treat diagnostics as authorization
+
+Host packages remain responsible for presentation, authorization, redaction, command endpoints, and side effects.
+
 ## Routing Is Target Interpretation
 
 Action routing resolves where an action points.

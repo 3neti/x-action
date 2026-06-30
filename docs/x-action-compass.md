@@ -15,7 +15,7 @@ It does not execute the business workflow itself.
 ## Current Slice
 
 Wave 2B — x-action  
-Phase 6 — Action Run Lifecycle and Journal Handoff Boundary  
+Phase 7 — Host Integration Seams  
 Status: Complete  
 Last updated: 2026-06-30
 
@@ -113,6 +113,17 @@ Last updated: 2026-06-30
   - bound lifecycle and handoff services for package consumers
   - kept journal handoff independent from persistence, routes, models, execution, and x-journal
   - green x-action package suite: `62 passed, 211 assertions`
+- Completed Phase 7 Host Integration Seams:
+  - added `ActionHostComposerContract`
+  - added `ActionHostComposer`
+  - added `ActionHostActionData`
+  - added `ActionHostResultData`
+  - composed host-facing payloads with resolved actions, target interpretations, action runs, rendered handoff payloads, and optional diagnostics
+  - kept host composition aligned with resolver filtering
+  - kept host composition separate from lifecycle recording side effects
+  - bound `ActionHostComposerContract` for package consumers
+  - kept host integration seams independent from x-change, x-feedback, x-journal, persistence, routes, controllers, and connectors
+  - green x-action package suite: `68 passed, 240 assertions`
 
 ## Discoveries
 
@@ -132,6 +143,8 @@ Last updated: 2026-06-30
 - Legacy recorder calls can remain uncorrelated for backward compatibility while newer integrations opt into action runs.
 - Action run status transitions can be hardened without making lifecycle transitions record events or execute workflow behavior.
 - Journal handoff can be represented as plain DTO payloads without adding an x-journal dependency.
+- Host-facing action bundles can be composed from existing resolver, target, run, and handoff services without introducing host package dependencies.
+- Host composition is useful for x-change, x-feedback, and Cockpit preparation, but it must remain read-side and side-effect free.
 
 ## Risks
 
@@ -151,6 +164,8 @@ Last updated: 2026-06-30
 - Future durable action runs must define idempotency and x-journal boundaries before production use.
 - Journal handoff payloads are not durable journal entries; host integration must explicitly decide when and how to write to x-journal.
 - Handoff payloads may contain action, actor, subject, result, and error details that future host APIs must scope/redact before operator exposure.
+- Host-facing action bundles may expose URLs, diagnostics, actor context, and action metadata; host packages must apply authorization, redaction, and surface-specific presentation rules.
+- Host composition can generate action run IDs repeatedly if called repeatedly; callers must not treat composition as durable run persistence.
 
 ## Architectural Decisions
 
@@ -180,6 +195,9 @@ Last updated: 2026-06-30
 - Keep action run lifecycle transitions immutable and side-effect free.
 - Terminal action run states are `completed` and `failed`; transitions out of terminal states fail closed.
 - Represent future journal integration through plain handoff DTOs, not an x-journal dependency.
+- Bind `ActionHostComposerContract` as the package-consumer seam for read-side host action bundles.
+- Keep host composition aligned with resolver output; filtered diagnostics do not become host actions.
+- Keep host composition side-effect free; it does not record lifecycle events.
 
 ## Test Coverage Status
 
@@ -238,6 +256,12 @@ Current coverage targets:
 - legacy uncorrelated event handoff preservation
 - lifecycle and handoff service-provider bindings
 - journal handoff boundary independence from persistence, routes, models, and x-journal
+- host-facing action composition
+- host composition aligned with resolver filtering
+- optional diagnostics exposure for host surfaces
+- proof that host composition does not record lifecycle events
+- host composer service-provider binding
+- host integration seam independence from host packages, persistence, routes, controllers, and connectors
 - package binding and config publishing
 - architecture safety boundaries
 
@@ -247,11 +271,10 @@ Request approval for the next x-action slice.
 
 Recommended next coverage:
 
-- harden action run lifecycle semantics without making runs workflow authority
-- decide whether durable action run storage is needed before x-feedback or Cockpit integration
-- define x-journal handoff boundaries before any journal writer is introduced
-- continue avoiding persistence and x-journal integration until explicitly authorized
-- identify the next authorized x-action integration target before introducing persistence or package coupling
+- choose the first host integration target: x-change claim surfaces, x-feedback rendering, or Cockpit read models
+- continue avoiding persistence and package coupling until an explicit integration target is authorized
+- define redaction and authorization expectations before exposing host bundles broadly
+- keep x-action read-side and side-effect free unless a later slice explicitly authorizes recording/persistence
 
 ## Open Questions
 

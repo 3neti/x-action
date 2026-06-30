@@ -155,6 +155,38 @@ Deferred:
 
 Phase 6 makes action runs journal-ready without making x-action journal-dependent. Handoff data is descriptive payload only; it does not persist, publish, execute, authorize, or mutate workflow state.
 
+## Phase 7 — Host Integration Seams
+
+Status: Complete as a non-persistent host consumption boundary.
+
+Implemented:
+
+- `ActionHostComposerContract`
+- `ActionHostComposer`
+- `ActionHostActionData`
+- `ActionHostResultData`
+- host-facing composition of:
+  - resolved actions
+  - target interpretations
+  - action run identities
+  - rendered-action handoff payloads
+  - optional diagnostics
+- package-consumer container binding for `ActionHostComposerContract`
+- composition aligned with resolver filtering
+- composition that does not record lifecycle events or create side effects
+
+Deferred:
+
+- x-change adapter implementation
+- x-feedback adapter implementation
+- Cockpit adapter implementation
+- host routes/controllers
+- durable action run persistence
+- x-journal writing
+- connector invocation
+
+Phase 7 gives host packages a stable read-side bundle without coupling x-action to any host package. Host composition is presentation/integration preparation only; it does not execute actions, mutate workflows, persist runs, or write journal entries.
+
 ## Later Phases
 
 Future phases may add:

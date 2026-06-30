@@ -1,0 +1,164 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use LBHurtado\XAction\Contracts\ActionHostComposerContract;
+use LBHurtado\XAction\Contracts\ActionRegistryContract;
+use LBHurtado\XAction\Contracts\WorkflowActionContract;
+use LBHurtado\XAction\Data\ActionContextData;
+use LBHurtado\XAction\Data\ActionData;
+use LBHurtado\XAction\Data\ActionHostResultData;
+use LBHurtado\XAction\Data\ActionSubjectData;
+use LBHurtado\XAction\Data\ActionTargetData;
+use LBHurtado\XAction\Recorders\InMemoryActionRecorder;
+use LBHurtado\XAction\Support\ActionHostComposer;
+
+it('composes host-facing action payloads without requiring host package coupling', function () {
+    Route::get('/claims/{claim}/confirm', fn () => 'ok')->name('claims.confirm');
+
+    app(ActionRegistryContract::class)->register(
+        'claim.review',
+        new HostSeamWorkflowAction(
+            key: 'claim.confirm',
+            target: new ActionTargetData(
+                type: ActionTargetData::TypeRoute,
+                route: 'claims.confirm',
+                parameters: ['claim' => 'claim-1'],
+            ),
+            permissions: ['claim.confirm'],
+        ),
+    );
+
+    $result = app(ActionHostComposerContract::class)->compose(
+        eventOrState: 'claim.review',
+        subject: new ActionSubjectData(type: 'claim', id: 'claim-1'),
+        context: new ActionContextData(
+            actor_type: 'operator',
+            actor_id: 'operator-1',
+            surface: 'cockpit',
+            capabilities: ['claim.confirm'],
+        ),
+        correlationId: 'execution-123',
+        causationId: 'journal-456',
+    );
+
+    expect($result)->toBeInstanceOf(ActionHostResultData::class)
+        ->and($result->event_or_state)->toBe('claim.review')
+        ->and($result->actions)->toHaveCount(1)
+        ->and($result->actions[0]->action->key)->toBe('claim.confirm')
+        ->and($result->actions[0]->target_resolution->url)->toContain('/claims/claim-1/confirm')
+        ->and($result->actions[0]->target_resolution->redirectable)->toBeTrue()
+        ->and($result->actions[0]->run->run_id)->toBeUuid()
+        ->and($result->actions[0]->run->correlation_id)->toBe('execution-123')
+        ->and($result->actions[0]->run->causation_id)->toBe('journal-456')
+        ->and($result->actions[0]->handoff->event_type)->toBe('action.run.rendered')
+        ->and($result->actions[0]->handoff->action_run_id)->toBe($result->actions[0]->run->run_id)
+        ->and($result->actions[0]->handoff->correlation_id)->toBe('execution-123')
+        ->and($result->actions[0]->handoff->actor)->toBe([
+            'type' => 'operator',
+            'id' => 'operator-1',
+        ]);
+});
+
+it('keeps host composition aligned with resolver filtering', function () {
+    app(ActionRegistryContract::class)->register('claim.review', new HostSeamWorkflowAction(
+        key: 'claim.visible',
+        permissions: ['claim.visible'],
+    ));
+    app(ActionRegistryContract::class)->register('claim.review', new HostSeamWorkflowAction(
+        key: 'claim.hidden',
+        permissions: ['claim.hidden'],
+    ));
+
+    $result = app(ActionHostComposerContract::class)->compose(
+        eventOrState: 'claim.review',
+        subject: new ActionSubjectData(type: 'claim', id: 'claim-1'),
+        context: new ActionContextData(capabilities: ['claim.visible']),
+    );
+
+    expect($result->actions)->toHaveCount(1)
+        ->and($result->actions[0]->action->key)->toBe('claim.visible');
+});
+
+it('exposes diagnostics for host surfaces without changing resolved actions', function () {
+    app(ActionRegistryContract::class)->register('claim.review', new HostSeamWorkflowAction(
+        key: 'claim.visible',
+        permissions: ['claim.visible'],
+    ));
+    app(ActionRegistryContract::class)->register('claim.review', new HostSeamWorkflowAction(
+        key: 'claim.filtered',
+        permissions: ['claim.filtered'],
+    ));
+
+    $result = app(ActionHostComposerContract::class)->compose(
+        eventOrState: 'claim.review',
+        subject: new ActionSubjectData(type: 'claim', id: 'claim-1'),
+        context: new ActionContextData(capabilities: ['claim.visible']),
+        includeDiagnostics: true,
+    );
+
+    expect($result->actions)->toHaveCount(1)
+        ->and($result->diagnostics)->toHaveCount(2)
+        ->and(array_map(fn ($diagnostic) => $diagnostic->reason, $result->diagnostics))
+        ->toBe(['included', 'missing_capability']);
+});
+
+it('does not record lifecycle facts while composing host payloads', function () {
+    app(ActionRegistryContract::class)->register('claim.review', new HostSeamWorkflowAction(key: 'claim.confirm'));
+
+    $recorder = app(InMemoryActionRecorder::class);
+
+    app(ActionHostComposerContract::class)->compose(
+        eventOrState: 'claim.review',
+        subject: new ActionSubjectData(type: 'claim', id: 'claim-1'),
+        context: new ActionContextData(actor_type: 'operator', actor_id: 'operator-1'),
+    );
+
+    expect($recorder->events())->toBe([]);
+});
+
+it('binds the host composer contract for package consumers', function () {
+    expect(app(ActionHostComposerContract::class))->toBeInstanceOf(ActionHostComposer::class)
+        ->and(app(ActionHostComposerContract::class))->toBe(app(ActionHostComposerContract::class));
+});
+
+it('keeps host integration seams independent from host packages persistence routes controllers and connectors', function () {
+    $packageRoot = dirname(__DIR__, 2);
+
+    expect(is_dir($packageRoot.'/database'))->toBeFalse()
+        ->and(is_dir($packageRoot.'/routes'))->toBeFalse()
+        ->and(is_dir($packageRoot.'/src/Http'))->toBeFalse()
+        ->and(is_dir($packageRoot.'/src/Models'))->toBeFalse()
+        ->and(is_dir($packageRoot.'/src/Connectors'))->toBeFalse()
+        ->and(class_exists('LBHurtado\\XChange\\XChangeServiceProvider'))->toBeFalse()
+        ->and(class_exists('LBHurtado\\XFeedback\\XFeedbackServiceProvider'))->toBeFalse()
+        ->and(class_exists('LBHurtado\\XJournal\\XJournalServiceProvider'))->toBeFalse();
+});
+
+final class HostSeamWorkflowAction implements WorkflowActionContract
+{
+    public function __construct(
+        private readonly string $key,
+        private readonly ?ActionTargetData $target = null,
+        private readonly array $permissions = [],
+    ) {}
+
+    public function key(): string
+    {
+        return $this->key;
+    }
+
+    public function supports(ActionSubjectData $subject, ActionContextData $context): bool
+    {
+        return true;
+    }
+
+    public function toActionData(ActionSubjectData $subject, ActionContextData $context): ActionData
+    {
+        return new ActionData(
+            key: $this->key,
+            label: 'Continue',
+            target: $this->target ?? new ActionTargetData(type: ActionTargetData::TypeActionRouter, surface: 'host'),
+            permissions: $this->permissions,
+        );
+    }
+}
