@@ -63,6 +63,13 @@ The initial scaffold covers:
 - event filtering by run ID and correlation ID
 - proof that legacy recorder calls remain uncorrelated unless supplied a run
 - action run independence from persistence, routes, connectors, execution, and x-journal
+- immutable action run lifecycle transitions
+- fail-closed terminal-state transition protection
+- proof that lifecycle transitions do not record events or create side effects
+- plain journal handoff payload mapping for action lifecycle events
+- legacy uncorrelated event handoff preservation
+- lifecycle and handoff service-provider bindings
+- journal handoff boundary independence from persistence, routes, models, and x-journal
 - service provider bindings
 - config publishing
 - architecture safety boundaries

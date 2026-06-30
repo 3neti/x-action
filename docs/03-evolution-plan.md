@@ -127,6 +127,34 @@ Deferred:
 
 Phase 5 gives action render/click/complete/fail facts a correlation seam. It does not make action runs executable workflow authority, journal truth, or durable analytics storage.
 
+## Phase 6 — Action Run Lifecycle and Journal Handoff Boundary
+
+Status: Complete as a non-persistent lifecycle and handoff boundary baseline.
+
+Implemented:
+
+- `ActionRunLifecycle`
+- `InvalidActionRunTransitionException`
+- immutable action run status transitions
+- fail-closed terminal-state transition protection
+- lifecycle transitions that do not record events or create side effects
+- `ActionRunJournalHandoffData`
+- `ActionRunJournalHandoffMapper`
+- plain handoff payloads for future x-journal consumption
+- support for correlated action-run events and uncorrelated legacy lifecycle events
+- package-consumer container bindings for lifecycle and handoff services
+
+Deferred:
+
+- durable action run persistence
+- x-journal package dependency
+- x-journal writer/recorder integration
+- idempotency keys for durable handoff
+- host API/controller wiring
+- action execution or connector invocation
+
+Phase 6 makes action runs journal-ready without making x-action journal-dependent. Handoff data is descriptive payload only; it does not persist, publish, execute, authorize, or mutate workflow state.
+
 ## Later Phases
 
 Future phases may add:

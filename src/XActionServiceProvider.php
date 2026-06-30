@@ -12,6 +12,8 @@ use LBHurtado\XAction\Registries\ActionRegistry;
 use LBHurtado\XAction\Resolvers\ActionResolver;
 use LBHurtado\XAction\Routing\ActionTargetResolver;
 use LBHurtado\XAction\Support\ActionRunFactory;
+use LBHurtado\XAction\Support\ActionRunJournalHandoffMapper;
+use LBHurtado\XAction\Support\ActionRunLifecycle;
 
 final class XActionServiceProvider extends ServiceProvider
 {
@@ -34,6 +36,8 @@ final class XActionServiceProvider extends ServiceProvider
         $this->app->singleton(ActionRecorderContract::class, InMemoryActionRecorder::class);
         $this->app->singleton(ActionTargetResolverContract::class, ActionTargetResolver::class);
         $this->app->singleton(ActionRunFactory::class);
+        $this->app->singleton(ActionRunLifecycle::class);
+        $this->app->singleton(ActionRunJournalHandoffMapper::class);
     }
 
     public function boot(): void

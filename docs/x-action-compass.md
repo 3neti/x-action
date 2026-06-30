@@ -15,7 +15,7 @@ It does not execute the business workflow itself.
 ## Current Slice
 
 Wave 2B — x-action  
-Phase 5 — Action Run Identity and Correlation Baseline  
+Phase 6 — Action Run Lifecycle and Journal Handoff Boundary  
 Status: Complete  
 Last updated: 2026-06-30
 
@@ -100,6 +100,19 @@ Last updated: 2026-06-30
   - preserved legacy recorder calls as uncorrelated unless a run is supplied
   - kept action runs independent from persistence, routes, connectors, execution, and x-journal
   - green x-action package suite: `47 passed, 161 assertions`
+- Completed Phase 6 Action Run Lifecycle and Journal Handoff Boundary:
+  - added `ActionRunLifecycle`
+  - added `InvalidActionRunTransitionException`
+  - added immutable action run lifecycle transitions
+  - fail-closed terminal-state transition protection
+  - lifecycle transitions remain separate from recorder side effects
+  - added `ActionRunJournalHandoffData`
+  - added `ActionRunJournalHandoffMapper`
+  - mapped action lifecycle events to plain journal-ready handoff payloads
+  - preserved uncorrelated legacy lifecycle events in handoff payloads
+  - bound lifecycle and handoff services for package consumers
+  - kept journal handoff independent from persistence, routes, models, execution, and x-journal
+  - green x-action package suite: `62 passed, 211 assertions`
 
 ## Discoveries
 
@@ -117,6 +130,8 @@ Last updated: 2026-06-30
 - Action run identity is useful as a correlation seam before durable recording exists.
 - Correlation and causation IDs can be carried by lifecycle events without changing the existing recorder contract.
 - Legacy recorder calls can remain uncorrelated for backward compatibility while newer integrations opt into action runs.
+- Action run status transitions can be hardened without making lifecycle transitions record events or execute workflow behavior.
+- Journal handoff can be represented as plain DTO payloads without adding an x-journal dependency.
 
 ## Risks
 
@@ -134,6 +149,8 @@ Last updated: 2026-06-30
 - Action run IDs are not persistence identifiers yet; they are non-durable process/runtime correlation handles.
 - Host applications must not treat an action run as proof that an action was authorized, executed, completed, or journaled.
 - Future durable action runs must define idempotency and x-journal boundaries before production use.
+- Journal handoff payloads are not durable journal entries; host integration must explicitly decide when and how to write to x-journal.
+- Handoff payloads may contain action, actor, subject, result, and error details that future host APIs must scope/redact before operator exposure.
 
 ## Architectural Decisions
 
@@ -160,6 +177,9 @@ Last updated: 2026-06-30
 - Default a run's `correlation_id` to the generated `run_id` when callers do not provide an upstream correlation ID.
 - Preserve supplied `correlation_id` and `causation_id` verbatim for host, execution, journal, or Cockpit consumers.
 - Keep run-aware recorder helpers on `InMemoryActionRecorder` for the baseline; do not introduce persistence or x-journal integration in Phase 5.
+- Keep action run lifecycle transitions immutable and side-effect free.
+- Terminal action run states are `completed` and `failed`; transitions out of terminal states fail closed.
+- Represent future journal integration through plain handoff DTOs, not an x-journal dependency.
 
 ## Test Coverage Status
 
@@ -211,6 +231,13 @@ Current coverage targets:
 - event filtering by correlation ID
 - legacy recorder calls remaining uncorrelated unless supplied a run
 - action run independence from persistence, routes, connectors, execution, and x-journal
+- immutable action run lifecycle transitions
+- terminal-state transition failure coverage
+- lifecycle transitions remaining separate from recorder side effects
+- plain journal handoff payload mapping
+- legacy uncorrelated event handoff preservation
+- lifecycle and handoff service-provider bindings
+- journal handoff boundary independence from persistence, routes, models, and x-journal
 - package binding and config publishing
 - architecture safety boundaries
 
@@ -224,6 +251,7 @@ Recommended next coverage:
 - decide whether durable action run storage is needed before x-feedback or Cockpit integration
 - define x-journal handoff boundaries before any journal writer is introduced
 - continue avoiding persistence and x-journal integration until explicitly authorized
+- identify the next authorized x-action integration target before introducing persistence or package coupling
 
 ## Open Questions
 

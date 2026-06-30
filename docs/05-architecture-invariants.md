@@ -110,6 +110,21 @@ Action runs must not:
 
 Legacy lifecycle events may remain uncorrelated. A run identity is only present when the caller explicitly starts and supplies an action run.
 
+## Journal Handoff Is Not Journal Ownership
+
+x-action may produce plain journal handoff payloads.
+
+x-action must not:
+
+- depend on x-journal
+- persist journal entries
+- publish journal events by default
+- decide audit visibility
+- decide journal idempotency
+- treat handoff payloads as durable truth
+
+Future x-journal integration must consume x-action facts through an explicit integration seam.
+
 ## Routing Is Target Interpretation
 
 Action routing resolves where an action points.
