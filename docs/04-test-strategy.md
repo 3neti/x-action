@@ -46,6 +46,15 @@ The initial scaffold covers:
 - recorder service-provider binding
 - proof that recording does not change action availability
 - recorder independence from persistence, routes, connectors, and x-journal
+- named route target resolution
+- signed route target resolution
+- external URL target resolution
+- mobile deep link target resolution
+- API URL/route target resolution
+- redirect response generation for redirectable targets
+- non-redirectable action-router and connector target interpretation
+- fail-closed invalid and unsupported target behavior
+- target routing independence from package routes, controllers, persistence, connectors, and UI
 - service provider bindings
 - config publishing
 - architecture safety boundaries

@@ -70,11 +70,39 @@ Deferred:
 
 Phase 3 keeps recording observational. Recording does not change action availability, execution authority, workflow state, voucher state, or journal truth.
 
+## Phase 4 — Action Routing and Redirect Baseline
+
+Status: Complete as a target interpretation baseline.
+
+Implemented:
+
+- `ActionTargetResolverContract`
+- `ActionTargetResolutionData`
+- `ActionTargetResolver`
+- named route target resolution
+- signed route target resolution
+- external URL target resolution
+- mobile deep link target resolution
+- API URL/route target resolution
+- redirect response creation for redirectable targets
+- non-redirectable interpretation for action-router and connector targets
+- fail-closed invalid/unsupported target handling
+
+Deferred:
+
+- package routes
+- controllers
+- click-tracking redirects
+- durable action runs
+- connector invocation
+- authorization middleware
+
+Phase 4 treats routing as target interpretation. It does not execute workflow behavior or replace host-owned authorization and endpoint logic.
+
 ## Later Phases
 
 Future phases may add:
 
-- action routing
 - trackable action runs
 - analytics storage
 - connectors

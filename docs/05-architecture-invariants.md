@@ -94,6 +94,22 @@ Recording must not:
 
 Until an explicit integration slice, x-action recording remains independent from x-journal.
 
+## Routing Is Target Interpretation
+
+Action routing resolves where an action points.
+
+Routing must not:
+
+- authorize an action
+- execute an action
+- invoke a connector
+- mutate workflow state
+- mutate voucher state
+- move money
+- create package-owned hidden routes
+
+Host applications own endpoint behavior, middleware, authorization, and execution.
+
 ## Package Independence
 
 The core package must work without:

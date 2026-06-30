@@ -15,7 +15,7 @@ It does not execute the business workflow itself.
 ## Current Slice
 
 Wave 2B — x-action  
-Phase 3 — Action Recording and Analytics Baseline  
+Phase 4 — Action Routing and Redirect Baseline  
 Status: Complete  
 Last updated: 2026-06-30
 
@@ -73,6 +73,20 @@ Last updated: 2026-06-30
   - supports reset for package tests and analytics baselines
   - recording does not change action availability
   - recording remains independent from persistence, routes, connectors, and x-journal
+- Completed Phase 4 Action Routing and Redirect Baseline:
+  - added `ActionTargetResolverContract`
+  - added `ActionTargetResolutionData`
+  - added `ActionTargetResolver`
+  - added `InvalidActionTargetException`
+  - added `UnsupportedActionTargetException`
+  - resolves named route targets
+  - resolves signed route targets
+  - resolves external URL, mobile deep link, and API targets
+  - creates redirect responses for redirectable targets
+  - interprets action-router and connector targets without executing them
+  - fails closed for missing route/url data and unsupported target types
+  - does not add package routes, controllers, persistence, connectors, or UI
+  - green x-action package suite: `40 passed, 121 assertions`
 
 ## Discoveries
 
@@ -85,6 +99,8 @@ Last updated: 2026-06-30
 - Explanation output is useful for tests, future Cockpit surfaces, and future Copilot reasoning, but must remain separate from execution authority.
 - A non-persistent in-memory recorder gives the package a useful analytics seam without forcing database tables, routes, click tracking, or x-journal dependencies.
 - Recording lifecycle facts is safe as long as the package keeps recording separate from action resolution and workflow execution.
+- Target routing can be implemented as pure target interpretation using host-defined routes and Laravel URL generation.
+- Connector and action-router targets can be represented without becoming executable package behavior.
 
 ## Risks
 
@@ -97,6 +113,8 @@ Last updated: 2026-06-30
 - Future UI/Copilot consumers may over-trust diagnostics unless the package keeps repeating that diagnostics are explanatory, not authoritative.
 - In-memory recording is process-local and not durable. It is a baseline seam for tests and early integrations, not production analytics storage.
 - Future durable recording must avoid duplicating or competing with x-journal truth.
+- Redirectable target resolution can expose host route URLs; host applications must continue enforcing authorization and middleware at the destination.
+- Mobile deep links and external URLs are transport targets only; host applications must validate whether they are appropriate for a given surface/channel.
 
 ## Architectural Decisions
 
@@ -115,6 +133,10 @@ Last updated: 2026-06-30
 - Bind `ActionRecorderContract` to `InMemoryActionRecorder` by default for the Phase 3 baseline.
 - Keep `NullActionRecorder` available for hosts that want explicit no-op behavior.
 - Keep action recording non-persistent until a later explicit action-runs or x-journal integration slice.
+- Bind `ActionTargetResolverContract` to `ActionTargetResolver`.
+- Keep target routing controller-free and route-file-free inside the package.
+- Treat `action_router` and `connector` targets as non-redirectable descriptors until explicit routing/connector slices.
+- Fail closed for invalid or unsupported target shapes.
 
 ## Test Coverage Status
 
@@ -148,19 +170,28 @@ Current coverage targets:
 - default recorder binding
 - proof that recording does not change action availability
 - recorder independence from persistence, routes, connectors, and x-journal
+- named route target resolution
+- signed route target resolution
+- external URL target resolution
+- mobile deep link target resolution
+- API URL target resolution
+- redirect response generation
+- non-redirectable action-router and connector targets
+- invalid and unsupported target failures
+- target routing independence from package routes, controllers, persistence, connectors, and UI
 - package binding and config publishing
 - architecture safety boundaries
 
 ## Next Recommended Slice
 
-Phase 4 — Action Routing and Redirect Baseline.
+Phase 5 — Action Run Identity and Correlation Baseline.
 
 Recommended next coverage:
 
-- define route/URL target resolution semantics without adding controllers
-- keep routing as target interpretation, not workflow execution
-- preserve host-owned authorization and endpoint behavior
-- continue avoiding persistence, connectors, and UI until explicitly authorized
+- introduce non-persistent action run identity/correlation DTOs
+- correlate rendered/clicked/completed/failed lifecycle events
+- keep action runs observational, not execution authority
+- continue avoiding persistence and x-journal integration until explicitly authorized
 
 ## Open Questions
 
@@ -169,3 +200,4 @@ Recommended next coverage:
 - Should future action runs be persisted in x-action or journaled externally through x-journal?
 - What is the first authorized host integration: x-change claim compiler, x-feedback rendering, or Cockpit?
 - Should `InMemoryActionRecorder` remain the default binding once durable action runs exist, or become a testing-only implementation?
+- Should redirectable target allow-lists or URL validation live in x-action, host policy, or surface-specific renderers?
