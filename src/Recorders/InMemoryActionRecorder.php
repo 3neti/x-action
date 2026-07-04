@@ -125,6 +125,20 @@ final class InMemoryActionRecorder implements ActionRecorderContract
         $this->events = [];
     }
 
+    /**
+     * @return array<string, bool>
+     */
+    public function durabilitySemantics(): array
+    {
+        return [
+            'process_local' => true,
+            'durable' => false,
+            'journal_truth' => false,
+            'authorizes_action' => false,
+            'executes_action' => false,
+        ];
+    }
+
     private function record(ActionLifecycleEventData $event): void
     {
         $this->events[] = $event;

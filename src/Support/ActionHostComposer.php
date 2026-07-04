@@ -44,6 +44,18 @@ final class ActionHostComposer implements ActionHostComposerContract
             context: $context,
             actions: $actions,
             diagnostics: $includeDiagnostics ? $diagnostics : [],
+            meta: [
+                'composition' => $this->compositionSemantics(),
+                'diagnostics' => [
+                    'raw_included' => $includeDiagnostics,
+                    'raw_diagnostics_are_internal' => true,
+                    'safe_diagnostics_available' => true,
+                ],
+                'safe_diagnostics' => array_map(
+                    fn (ActionResolutionDiagnosticData $diagnostic): array => $this->safeDiagnostic($diagnostic),
+                    $diagnostics,
+                ),
+            ],
         );
     }
 
@@ -94,6 +106,55 @@ final class ActionHostComposer implements ActionHostComposerContract
             target_resolution: $targetResolution,
             run: $run,
             handoff: $handoff,
+            meta: [
+                'run_semantics' => [
+                    'presentation_run' => true,
+                    'durable' => false,
+                    'records_lifecycle' => false,
+                    'executes_action' => false,
+                    'authorizes_action' => false,
+                ],
+            ],
         );
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    private function compositionSemantics(): array
+    {
+        return [
+            'presentation_only' => true,
+            'durable_run' => false,
+            'records_lifecycle' => false,
+            'executes_action' => false,
+            'authorizes_action' => false,
+        ];
+    }
+
+    /**
+     * @return array<string, string|null>
+     */
+    private function safeDiagnostic(ActionResolutionDiagnosticData $diagnostic): array
+    {
+        return [
+            'action_key' => $diagnostic->action_key,
+            'status' => $diagnostic->status,
+            'reason' => $diagnostic->reason,
+            'public_reason' => $this->publicReason($diagnostic->reason),
+        ];
+    }
+
+    private function publicReason(string $reason): string
+    {
+        return match ($reason) {
+            'included' => 'Action is available.',
+            'missing_capability' => 'Action is not available for this actor.',
+            'feature_profile_mismatch' => 'Action is not available for this surface.',
+            'subject_predicate_mismatch' => 'Action is not available for this subject state.',
+            'invalid_rule', 'invalid_provider' => 'Action is not available due to configuration.',
+            'unsupported' => 'Action is not supported for this context.',
+            default => 'Action is not available.',
+        };
     }
 }

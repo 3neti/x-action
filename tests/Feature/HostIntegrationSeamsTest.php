@@ -10,6 +10,8 @@ use LBHurtado\XAction\Data\ActionHostResultData;
 use LBHurtado\XAction\Data\ActionSubjectData;
 use LBHurtado\XAction\Data\ActionTargetData;
 use LBHurtado\XAction\Recorders\InMemoryActionRecorder;
+use LBHurtado\XAction\Registries\ActionRegistry;
+use LBHurtado\XAction\Resolvers\ActionResolver;
 use LBHurtado\XAction\Support\ActionHostComposer;
 
 it('composes host-facing action payloads without requiring host package coupling', function () {
@@ -56,7 +58,38 @@ it('composes host-facing action payloads without requiring host package coupling
         ->and($result->actions[0]->handoff->actor)->toBe([
             'type' => 'operator',
             'id' => 'operator-1',
+        ])
+        ->and($result->meta['composition'])->toBe([
+            'presentation_only' => true,
+            'durable_run' => false,
+            'records_lifecycle' => false,
+            'executes_action' => false,
+            'authorizes_action' => false,
+        ])
+        ->and($result->actions[0]->meta['run_semantics'])->toBe([
+            'presentation_run' => true,
+            'durable' => false,
+            'records_lifecycle' => false,
+            'executes_action' => false,
+            'authorizes_action' => false,
         ]);
+});
+
+it('marks repeated composition runs as non durable presentation identity', function () {
+    app(ActionRegistryContract::class)->register('claim.review', new HostSeamWorkflowAction(key: 'claim.confirm'));
+
+    $subject = new ActionSubjectData(type: 'claim', id: 'claim-1');
+    $context = new ActionContextData(actor_type: 'operator', actor_id: 'operator-1');
+
+    $first = app(ActionHostComposerContract::class)->compose('claim.review', $subject, $context);
+    $second = app(ActionHostComposerContract::class)->compose('claim.review', $subject, $context);
+
+    expect($first->actions[0]->run->run_id)->toBeUuid()
+        ->and($second->actions[0]->run->run_id)->toBeUuid()
+        ->and($first->actions[0]->run->run_id)->not->toBe($second->actions[0]->run->run_id)
+        ->and($first->meta['composition']['durable_run'])->toBeFalse()
+        ->and($first->actions[0]->meta['run_semantics']['presentation_run'])->toBeTrue()
+        ->and($first->actions[0]->meta['run_semantics']['durable'])->toBeFalse();
 });
 
 it('keeps host composition aligned with resolver filtering', function () {
@@ -116,6 +149,99 @@ it('does not record lifecycle facts while composing host payloads', function () 
     expect($recorder->events())->toBe([]);
 });
 
+it('does not execute workflow connector or API behavior while composing host payloads', function () {
+    app(ActionRegistryContract::class)->register('claim.review', new HostSeamWorkflowAction(
+        key: 'claim.connector',
+        target: new ActionTargetData(
+            type: ActionTargetData::TypeConnector,
+            connector: 'webhook',
+            operation: 'notify',
+            payload: ['claim' => 'claim-1'],
+        ),
+    ));
+
+    $result = app(ActionHostComposerContract::class)->compose(
+        eventOrState: 'claim.review',
+        subject: new ActionSubjectData(type: 'claim', id: 'claim-1'),
+        context: new ActionContextData(actor_type: 'operator', actor_id: 'operator-1'),
+    );
+
+    expect($result->actions)->toHaveCount(1)
+        ->and($result->actions[0]->target_resolution->redirectable)->toBeFalse()
+        ->and($result->actions[0]->target_resolution->meta['target_semantics']['invokes_connector'])->toBeFalse()
+        ->and($result->actions[0]->target_resolution->meta['target_semantics']['executes_workflow'])->toBeFalse()
+        ->and($result->meta['composition']['executes_action'])->toBeFalse()
+        ->and($result->meta['composition']['authorizes_action'])->toBeFalse();
+});
+
+it('keeps raw resolver diagnostics for developers while exposing sanitized host diagnostics', function () {
+    $resolver = new ActionResolver(new ActionRegistry([
+        'claim.review' => [
+            new HostSeamWorkflowAction(
+                key: 'claim.ready_only',
+                permissions: ['claim.ready'],
+                conditions: [
+                    'subject' => [
+                        'state.status' => 'ready',
+                    ],
+                ],
+            ),
+            new HostSeamWorkflowAction(
+                key: 'claim.subject_ready',
+                conditions: [
+                    'subject' => [
+                        'state.status' => 'ready',
+                    ],
+                ],
+            ),
+            new HostSeamWorkflowAction(
+                key: 'claim.malformed',
+                conditions: [
+                    'subject' => 'not-a-map',
+                ],
+            ),
+        ],
+    ]), app(), strict: false);
+
+    $subject = new ActionSubjectData(type: 'claim', state: ['status' => 'awaiting_documents']);
+    $context = new ActionContextData;
+    $raw = $resolver->explain('claim.review', $subject, $context);
+    $composer = new ActionHostComposer(
+        resolver: $resolver,
+        targetResolver: app(\LBHurtado\XAction\Contracts\ActionTargetResolverContract::class),
+        runFactory: app(\LBHurtado\XAction\Support\ActionRunFactory::class),
+        handoffMapper: app(\LBHurtado\XAction\Support\ActionRunJournalHandoffMapper::class),
+    );
+
+    $result = $composer->compose('claim.review', $subject, $context, includeDiagnostics: true);
+    $safeDiagnostics = $result->meta['safe_diagnostics'];
+
+    expect($raw->diagnostics[0]->details)->toBe([
+        'capability' => 'claim.ready',
+    ])
+        ->and($raw->diagnostics[1]->details)->toBe([
+            'path' => 'state.status',
+            'expected' => 'ready',
+            'actual' => 'awaiting_documents',
+        ])
+        ->and($raw->diagnostics[2]->details)->toBe([
+            'message' => 'subject condition must be an associative array',
+        ])
+        ->and($result->diagnostics)->toHaveCount(3)
+        ->and($safeDiagnostics)->toHaveCount(3)
+        ->and($safeDiagnostics[0])->toHaveKeys(['action_key', 'status', 'reason', 'public_reason'])
+        ->and($safeDiagnostics[0])->not->toHaveKeys(['provider', 'details', 'action'])
+        ->and($safeDiagnostics[0]['reason'])->toBe('missing_capability')
+        ->and($safeDiagnostics[0]['public_reason'])->toBe('Action is not available for this actor.')
+        ->and($safeDiagnostics[1]['reason'])->toBe('subject_predicate_mismatch')
+        ->and($safeDiagnostics[1]['public_reason'])->toBe('Action is not available for this subject state.')
+        ->and($safeDiagnostics[2]['reason'])->toBe('invalid_rule')
+        ->and($safeDiagnostics[2]['public_reason'])->toBe('Action is not available due to configuration.')
+        ->and(json_encode($safeDiagnostics))->not->toContain('not-a-map')
+        ->and(json_encode($safeDiagnostics))->not->toContain('awaiting_documents')
+        ->and(json_encode($safeDiagnostics))->not->toContain('state.status');
+});
+
 it('binds the host composer contract for package consumers', function () {
     expect(app(ActionHostComposerContract::class))->toBeInstanceOf(ActionHostComposer::class)
         ->and(app(ActionHostComposerContract::class))->toBe(app(ActionHostComposerContract::class));
@@ -140,6 +266,7 @@ final class HostSeamWorkflowAction implements WorkflowActionContract
         private readonly string $key,
         private readonly ?ActionTargetData $target = null,
         private readonly array $permissions = [],
+        private readonly array $conditions = [],
     ) {}
 
     public function key(): string
@@ -159,6 +286,7 @@ final class HostSeamWorkflowAction implements WorkflowActionContract
             label: 'Continue',
             target: $this->target ?? new ActionTargetData(type: ActionTargetData::TypeActionRouter, surface: 'host'),
             permissions: $this->permissions,
+            conditions: $this->conditions,
         );
     }
 }

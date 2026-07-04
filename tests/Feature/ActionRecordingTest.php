@@ -53,7 +53,16 @@ it('exposes event filters and reset for package tests and analytics baselines', 
 });
 
 it('binds the in-memory recorder as the default recorder baseline', function () {
-    expect(app(ActionRecorderContract::class))->toBeInstanceOf(InMemoryActionRecorder::class);
+    $recorder = app(ActionRecorderContract::class);
+
+    expect($recorder)->toBeInstanceOf(InMemoryActionRecorder::class)
+        ->and($recorder->durabilitySemantics())->toBe([
+            'process_local' => true,
+            'durable' => false,
+            'journal_truth' => false,
+            'authorizes_action' => false,
+            'executes_action' => false,
+        ]);
 });
 
 it('does not let recording change action availability', function () {
@@ -94,6 +103,31 @@ it('keeps action recording independent from routes persistence connectors and jo
         ->and(is_dir($packageRoot.'/src/Models'))->toBeFalse()
         ->and(is_dir($packageRoot.'/src/Connectors'))->toBeFalse()
         ->and(class_exists('LBHurtado\\XJournal\\XJournalServiceProvider'))->toBeFalse();
+});
+
+it('keeps recorder facts local non authoritative and separate from execution', function () {
+    $recorder = new InMemoryActionRecorder;
+    $subject = new ActionSubjectData(type: 'claim', id: 'claim-1');
+    $context = new ActionContextData(actor_type: 'operator', actor_id: 'operator-1');
+    $action = new ActionData(
+        key: 'claim.connector',
+        label: 'Notify',
+        target: new ActionTargetData(
+            type: ActionTargetData::TypeConnector,
+            connector: 'webhook',
+            operation: 'notify',
+        ),
+    );
+
+    $recorder->rendered($action, $subject, $context);
+    $event = $recorder->events()[0];
+
+    expect($recorder->durabilitySemantics()['durable'])->toBeFalse()
+        ->and($recorder->durabilitySemantics()['journal_truth'])->toBeFalse()
+        ->and($recorder->durabilitySemantics()['authorizes_action'])->toBeFalse()
+        ->and($recorder->durabilitySemantics()['executes_action'])->toBeFalse()
+        ->and($event->event)->toBe('rendered')
+        ->and($event->action->target->type)->toBe(ActionTargetData::TypeConnector);
 });
 
 final class RecordableWorkflowAction implements WorkflowActionContract

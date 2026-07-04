@@ -15,9 +15,18 @@ It does not execute the business workflow itself.
 ## Current Slice
 
 Wave 2B — x-action  
-Phase 7 — Host Integration Seams  
+Phase 7S — Cockpit Readiness Stabilization  
 Status: Complete  
-Last updated: 2026-06-30
+Last updated: 2026-07-04
+
+
+## Current As-Built Status
+
+- Current parity: mostly aligned with target architecture and stabilized for read-only Cockpit consumption
+- Implemented: grammar + registry + resolver + diagnostics + safe host diagnostics + target safety metadata + in-memory recording + recorder durability semantics + action run + lifecycle + journal handoff + host composition presentation-run metadata
+- Deferred: routes/controllers, persistence/migrations, connectors execution, claim compiler integration, Vue components, lifecycle scenario runner
+- Risks: non-strict mode masks malformed rules; raw diagnostics remain internal only; presentation run IDs are correlation-only and non-durable; target URLs still require host authorization
+- Recommended next slice: read-only Cockpit integration using host composer + safe diagnostics only
 
 ## Completed Work
 
@@ -124,6 +133,23 @@ Last updated: 2026-06-30
   - bound `ActionHostComposerContract` for package consumers
   - kept host integration seams independent from x-change, x-feedback, x-journal, persistence, routes, controllers, and connectors
   - green x-action package suite: `68 passed, 240 assertions`
+- Completed Phase 7S Cockpit Readiness Stabilization:
+  - host composition now marks result composition as presentation-only, non-durable, non-recording, non-executing, and non-authorizing
+  - composed action runs remain present but are explicitly marked as non-durable presentation runs
+  - repeated `compose()` calls may produce different run IDs and callers must not treat them as durable execution identity
+  - host composition still does not record rendered/clicked/completed/failed lifecycle facts
+  - raw `ActionResolver::explain()` diagnostics remain available for developer/debug use
+  - host composition exposes sanitized diagnostics in `meta.safe_diagnostics`
+  - safe diagnostics omit provider class names, raw rule details, malformed rule payloads, subject predicate values, and raw subject values
+  - resolved target metadata now includes `target_semantics`
+  - route and signed-route targets require host authorization and do not execute workflow behavior
+  - external URL, API URL, and mobile deep-link targets are marked transport-only descriptors
+  - connector and action-router targets remain non-redirectable descriptors and do not invoke connectors
+  - `InMemoryActionRecorder` now exposes explicit process-local/non-durable/non-journal-truth semantics
+  - architecture safety tests now cover no x-change, x-journal, x-feedback, x-campaign, voucher, connector client, workflow mutation, money movement, or claim compiler hook dependencies
+  - focused stabilization suite: `30 passed, 163 assertions`
+  - full x-action package suite: `74 passed, 312 assertions`
+  - Pint was requested but unavailable at `vendor/bin/pint`
 
 ## Discoveries
 
@@ -145,6 +171,8 @@ Last updated: 2026-06-30
 - Journal handoff can be represented as plain DTO payloads without adding an x-journal dependency.
 - Host-facing action bundles can be composed from existing resolver, target, run, and handoff services without introducing host package dependencies.
 - Host composition is useful for x-change, x-feedback, and Cockpit preparation, but it must remain read-side and side-effect free.
+- Cockpit should consume `meta.safe_diagnostics` for operator-facing display; raw diagnostics are internal/debug output.
+- Target safety metadata gives Cockpit rendering code an explicit signal that targets require host authorization and do not execute workflow behavior.
 
 ## Risks
 
@@ -166,6 +194,8 @@ Last updated: 2026-06-30
 - Handoff payloads may contain action, actor, subject, result, and error details that future host APIs must scope/redact before operator exposure.
 - Host-facing action bundles may expose URLs, diagnostics, actor context, and action metadata; host packages must apply authorization, redaction, and surface-specific presentation rules.
 - Host composition can generate action run IDs repeatedly if called repeatedly; callers must not treat composition as durable run persistence.
+- Safe diagnostics reduce host display risk but do not replace host redaction and authorization decisions.
+- `target_semantics` marks behavior expectations only; it is not URL allow-list validation and not execution authorization.
 
 ## Architectural Decisions
 
@@ -198,6 +228,9 @@ Last updated: 2026-06-30
 - Bind `ActionHostComposerContract` as the package-consumer seam for read-side host action bundles.
 - Keep host composition aligned with resolver output; filtered diagnostics do not become host actions.
 - Keep host composition side-effect free; it does not record lifecycle events.
+- Treat host-composed action runs as presentation runs only.
+- Keep safe diagnostics in host result metadata separate from raw developer diagnostics.
+- Treat default recorder facts as process-local observations, not durable analytics or journal truth.
 
 ## Test Coverage Status
 
@@ -260,6 +293,12 @@ Current coverage targets:
 - host composition aligned with resolver filtering
 - optional diagnostics exposure for host surfaces
 - proof that host composition does not record lifecycle events
+- presentation-run metadata for host-composed action runs
+- repeated compose calls generating distinct non-durable presentation run IDs
+- safe host diagnostics excluding provider, raw rule, malformed-rule, and subject-predicate details
+- target safety metadata for route, signed route, external URL, API URL, mobile deep-link, action-router, and connector targets
+- default recorder durability semantics
+- strengthened architecture boundary checks for host packages, voucher, workflow mutation, money movement, connector execution, and claim compiler hooks
 - host composer service-provider binding
 - host integration seam independence from host packages, persistence, routes, controllers, and connectors
 - package binding and config publishing

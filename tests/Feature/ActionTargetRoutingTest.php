@@ -35,7 +35,16 @@ it('resolves route targets into URL-ready redirectable target data', function ()
         ->and($resolved->url)->toEndWith('/claims/claim-1')
         ->and($resolved->method)->toBe('GET')
         ->and($resolved->redirectable)->toBeTrue()
-        ->and($resolved->external)->toBeFalse();
+        ->and($resolved->external)->toBeFalse()
+        ->and($resolved->meta['target_semantics'])->toBe([
+            'descriptor_only' => true,
+            'transport_only' => false,
+            'executes_workflow' => false,
+            'requires_host_authorization' => true,
+            'external_target' => false,
+            'redirectable' => true,
+            'invokes_connector' => false,
+        ]);
 });
 
 it('resolves signed route targets without executing the target route', function () {
@@ -55,7 +64,9 @@ it('resolves signed route targets without executing the target route', function 
     expect($resolved->url)->toContain('/claimant/claim-1/signed')
         ->and($resolved->url)->toContain('signature=')
         ->and($resolved->redirectable)->toBeTrue()
-        ->and($resolved->external)->toBeFalse();
+        ->and($resolved->external)->toBeFalse()
+        ->and($resolved->meta['target_semantics']['requires_host_authorization'])->toBeTrue()
+        ->and($resolved->meta['target_semantics']['executes_workflow'])->toBeFalse();
 });
 
 it('resolves external urls mobile deep links and api urls as transport targets only', function (ActionTargetData $target, string $expectedUrl, bool $external) {
@@ -70,7 +81,11 @@ it('resolves external urls mobile deep links and api urls as transport targets o
 
     expect($resolved->url)->toBe($expectedUrl)
         ->and($resolved->redirectable)->toBeTrue()
-        ->and($resolved->external)->toBe($external);
+        ->and($resolved->external)->toBe($external)
+        ->and($resolved->meta['target_semantics']['transport_only'])->toBeTrue()
+        ->and($resolved->meta['target_semantics']['external_target'])->toBe($external)
+        ->and($resolved->meta['target_semantics']['requires_host_authorization'])->toBeTrue()
+        ->and($resolved->meta['target_semantics']['executes_workflow'])->toBeFalse();
 })->with([
     'external url' => [
         new ActionTargetData(type: ActionTargetData::TypeExternalUrl, url: 'https://example.test/continue'),
@@ -119,7 +134,16 @@ it('interprets action router and connector targets without executing them or mak
     expect($resolved->url)->toBeNull()
         ->and($resolved->redirectable)->toBeFalse()
         ->and($resolved->external)->toBeFalse()
-        ->and($resolved->meta)->toHaveKey('operation');
+        ->and($resolved->meta)->toHaveKey('operation')
+        ->and($resolved->meta['target_semantics'])->toBe([
+            'descriptor_only' => true,
+            'transport_only' => false,
+            'executes_workflow' => false,
+            'requires_host_authorization' => true,
+            'external_target' => false,
+            'redirectable' => false,
+            'invokes_connector' => false,
+        ]);
 })->with([
     'action router' => [
         new ActionTargetData(

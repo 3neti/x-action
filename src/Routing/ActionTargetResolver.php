@@ -67,7 +67,7 @@ final class ActionTargetResolver implements ActionTargetResolverContract
             parameters: $action->target->parameters,
             redirectable: true,
             external: false,
-            meta: $action->target->meta,
+            meta: $this->meta($action, redirectable: true, external: false, transportOnly: false),
             target: $action->target,
         );
     }
@@ -85,7 +85,7 @@ final class ActionTargetResolver implements ActionTargetResolverContract
             method: $this->method($action->target),
             redirectable: true,
             external: $external,
-            meta: $action->target->meta,
+            meta: $this->meta($action, redirectable: true, external: $external, transportOnly: true),
             target: $action->target,
         );
     }
@@ -111,13 +111,28 @@ final class ActionTargetResolver implements ActionTargetResolverContract
             method: $this->method($action->target),
             redirectable: false,
             external: false,
-            meta: array_filter([
+            meta: $this->meta($action, redirectable: false, external: false, transportOnly: false, extra: array_filter([
                 'connector' => $action->target->connector,
                 'operation' => $action->target->operation,
                 'payload' => $action->target->payload,
-            ], fn (mixed $value): bool => $value !== null && $value !== []),
+            ], fn (mixed $value): bool => $value !== null && $value !== [])),
             target: $action->target,
         );
+    }
+
+    private function meta(ActionData $action, bool $redirectable, bool $external, bool $transportOnly, array $extra = []): array
+    {
+        return array_merge($action->target->meta, $extra, [
+            'target_semantics' => [
+                'descriptor_only' => true,
+                'transport_only' => $transportOnly,
+                'executes_workflow' => false,
+                'requires_host_authorization' => true,
+                'external_target' => $external,
+                'redirectable' => $redirectable,
+                'invokes_connector' => false,
+            ],
+        ]);
     }
 
     private function method(ActionTargetData $target): string
