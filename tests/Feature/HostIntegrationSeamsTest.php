@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use LBHurtado\XAction\Contracts\ActionHostComposerContract;
 use LBHurtado\XAction\Contracts\ActionRegistryContract;
+use LBHurtado\XAction\Contracts\ActionTargetResolverContract;
 use LBHurtado\XAction\Contracts\WorkflowActionContract;
 use LBHurtado\XAction\Data\ActionContextData;
 use LBHurtado\XAction\Data\ActionData;
@@ -13,6 +14,8 @@ use LBHurtado\XAction\Recorders\InMemoryActionRecorder;
 use LBHurtado\XAction\Registries\ActionRegistry;
 use LBHurtado\XAction\Resolvers\ActionResolver;
 use LBHurtado\XAction\Support\ActionHostComposer;
+use LBHurtado\XAction\Support\ActionRunFactory;
+use LBHurtado\XAction\Support\ActionRunJournalHandoffMapper;
 
 it('composes host-facing action payloads without requiring host package coupling', function () {
     Route::get('/claims/{claim}/confirm', fn () => 'ok')->name('claims.confirm');
@@ -208,9 +211,9 @@ it('keeps raw resolver diagnostics for developers while exposing sanitized host 
     $raw = $resolver->explain('claim.review', $subject, $context);
     $composer = new ActionHostComposer(
         resolver: $resolver,
-        targetResolver: app(\LBHurtado\XAction\Contracts\ActionTargetResolverContract::class),
-        runFactory: app(\LBHurtado\XAction\Support\ActionRunFactory::class),
-        handoffMapper: app(\LBHurtado\XAction\Support\ActionRunJournalHandoffMapper::class),
+        targetResolver: app(ActionTargetResolverContract::class),
+        runFactory: app(ActionRunFactory::class),
+        handoffMapper: app(ActionRunJournalHandoffMapper::class),
     );
 
     $result = $composer->compose('claim.review', $subject, $context, includeDiagnostics: true);

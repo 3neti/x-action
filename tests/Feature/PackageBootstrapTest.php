@@ -8,6 +8,7 @@ use LBHurtado\XAction\Recorders\InMemoryActionRecorder;
 use LBHurtado\XAction\Registries\ActionRegistry;
 use LBHurtado\XAction\Resolvers\ActionResolver;
 use LBHurtado\XAction\Routing\ActionTargetResolver;
+use LBHurtado\XAction\XActionServiceProvider;
 
 it('binds the core registry resolver and recorder contracts', function () {
     expect(app(ActionRegistryContract::class))->toBeInstanceOf(ActionRegistry::class)
@@ -22,8 +23,8 @@ it('merges package configuration defaults', function () {
 });
 
 it('publishes the package configuration', function () {
-    $publishes = LBHurtado\XAction\XActionServiceProvider::pathsToPublish(
-        LBHurtado\XAction\XActionServiceProvider::class,
+    $publishes = XActionServiceProvider::pathsToPublish(
+        XActionServiceProvider::class,
         'x-action-config',
     );
 

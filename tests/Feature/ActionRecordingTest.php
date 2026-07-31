@@ -1,7 +1,6 @@
 <?php
 
 use LBHurtado\XAction\Contracts\ActionRecorderContract;
-use LBHurtado\XAction\Contracts\ActionResolverContract;
 use LBHurtado\XAction\Contracts\WorkflowActionContract;
 use LBHurtado\XAction\Data\ActionContextData;
 use LBHurtado\XAction\Data\ActionData;
